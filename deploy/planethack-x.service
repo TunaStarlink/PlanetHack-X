@@ -1,0 +1,28 @@
+[Unit]
+Description=PlanetHack-X (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/PlanetHack-X/backend
+Environment=X_REDIRECT_URI=http://127.0.0.1:8020/x/api/auth/x/callback
+Environment=APP_URL=http://127.0.0.1:8020/x/
+Environment=COOKIE_SECURE=false
+# Non-secrets may also sit in backend/.env.local. The three keys do not.
+# Each is sealed with `systemd-creds --user encrypt --name=<NAME>` into
+# ~/.config/credstore.encrypted/<NAME>.cred and arrives, for this run only,
+# in $CREDENTIALS_DIRECTORY/<NAME>.
+# PHX_CONSUMER_KEY, PHX_CONSUMER_KEY_SECRET, and PHX_BEARER_TOKEN are not
+# loaded. Sign-in is OAuth 2.0. Nothing here calls OAuth 1.0a or an app-only read.
+LoadCredentialEncrypted=PHX_CLIENT_ID:%h/.config/credstore.encrypted/PHX_CLIENT_ID.cred
+LoadCredentialEncrypted=PHX_CLIENT_SECRET:%h/.config/credstore.encrypted/PHX_CLIENT_SECRET.cred
+LoadCredentialEncrypted=PHX_TOKEN_ENC_KEY:%h/.config/credstore.encrypted/PHX_TOKEN_ENC_KEY.cred
+ExecStart=%h/PlanetHack-X/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8020
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/PlanetHack-X/uvicorn.log
+StandardError=append:%h/PlanetHack-X/uvicorn.log
+
+[Install]
+WantedBy=default.target
