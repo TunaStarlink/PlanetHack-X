@@ -1,0 +1,13 @@
+# Handles to put inside the planethack.space site block, before the catch-all.
+# /x/api is proxied with the prefix intact. frontend/dist (vite base /x/) is
+# the contents of /srv/planethack-x.
+
+handle /x/api/* {
+	reverse_proxy 127.0.0.1:8020
+}
+
+handle_path /x/* {
+	root * /srv/planethack-x
+	try_files {path} /index.html
+	file_server
+}
