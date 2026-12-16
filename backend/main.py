@@ -21,6 +21,19 @@ app = FastAPI(title="PlanetHack-X", lifespan=lifespan)
 app.include_router(health.router, prefix=API_PREFIX)
 app.include_router(auth.router, prefix=API_PREFIX)
 
+
+@app.api_route(
+    f"{API_PREFIX}/{{rest:path}}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+    include_in_schema=False,
+)
+def unknown_api(rest: str) -> None:
+    # Registered after the real routes. Without it, the static GET catch-all
+    # makes POST /x/api/* answer 405 once backend/static exists.
+    del rest
+    raise HTTPException(status_code=404)
+
+
 _static = Path(__file__).resolve().parent / "static"
 
 
