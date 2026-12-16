@@ -40,7 +40,8 @@ if [[ -n "${DEPLOY_SINK:-}" ]]; then
   exit 0
 fi
 
-if [[ ! -x "$dest/backend/.venv/bin/pip" ]]; then
+py="$dest/backend/.venv/bin/python"
+if [[ ! -x "$py" ]]; then
   echo "no venv at $dest/backend/.venv. The unit was not restarted." >&2
   exit 1
 fi
@@ -48,7 +49,15 @@ fi
 stamp="$dest/backend/.requirements.sha256"
 sum="$(sha256sum "$dest/backend/requirements.txt" | awk '{print $1}')"
 if [[ ! -f "$stamp" || "$(cat "$stamp")" != "$sum" ]]; then
-  "$dest/backend/.venv/bin/pip" install -q -r "$dest/backend/requirements.txt"
+  if [[ -x "$dest/backend/.venv/bin/pip" ]]; then
+    "$dest/backend/.venv/bin/pip" install -q -r "$dest/backend/requirements.txt"
+  elif command -v uv >/dev/null 2>&1; then
+    # This host's venv was built with uv, so it has no pip binary.
+    uv pip install --python "$py" -r "$dest/backend/requirements.txt"
+  else
+    echo "requirements changed and the venv has no pip or uv. The unit was not restarted." >&2
+    exit 1
+  fi
   printf '%s\n' "$sum" > "$stamp"
 fi
 
