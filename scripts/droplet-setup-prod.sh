@@ -75,6 +75,21 @@ restore_caddy() {
   fi
 }
 
+allow_caddy_bridge() {
+  local cid ip prefix
+  cid="$(docker ps -qf name=planethack-caddy-1)"
+  [[ -n "$cid" ]] || die "planethack-caddy-1 is not running"
+  ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cid")"
+  [[ "$ip" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+\.[0-9]+$ ]] || die "could not read the Caddy container address"
+  prefix="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0.0/16"
+  if ufw status | grep -F "$prefix" | grep -q '8020'; then
+    echo "ufw already allows $prefix to 8020"
+    return 0
+  fi
+  ufw allow from "$prefix" to any port 8020 proto tcp comment 'planethack-x from caddy'
+  echo "ufw allows $prefix to reach port 8020"
+}
+
 cmd="${1:-install}"
 case "$cmd" in
   caddy-file)
@@ -88,7 +103,12 @@ case "$cmd" in
       useradd --system --no-create-home --shell /usr/sbin/nologin planethack-x
     fi
     mkdir -p /opt/planethack-x/backend /var/lib/planethack-x /etc/credstore.encrypted
+    if ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
+      apt-get update -qq
+      apt-get install -y python3-venv
+    fi
     if [[ ! -x /opt/planethack-x/backend/.venv/bin/pip ]]; then
+      rm -rf /opt/planethack-x/backend/.venv
       python3 -m venv /opt/planethack-x/backend/.venv
     fi
     chown -R planethack-x:planethack-x /opt/planethack-x /var/lib/planethack-x
@@ -131,10 +151,30 @@ case "$cmd" in
       (cd "$SITE" && docker compose up -d) || true
       die "docker compose failed. Restored $backup and tried to bring Caddy back."
     fi
-    if ! curl -fsS --max-time 20 "https://planethack.space/" -o /dev/null; then
+    homepage_ok=0
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+      if curl -fsS --max-time 5 "https://planethack.space/" -o /dev/null; then
+        homepage_ok=1
+        break
+      fi
+      sleep 2
+    done
+    if [[ "$homepage_ok" != 1 ]]; then
       restore_caddy "$backup"
       (cd "$SITE" && docker compose up -d) || true
       die "homepage failed after the reload. Restored $backup"
+    fi
+    allow_caddy_bridge
+    x_ok=0
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      if curl -fsS --max-time 5 "https://planethack.space/x/api/health" | grep -q '"ok":true'; then
+        x_ok=1
+        break
+      fi
+      sleep 1
+    done
+    if [[ "$x_ok" != 1 ]]; then
+      die "homepage is up. https://planethack.space/x/api/health did not return ok. Left the Caddyfile in place."
     fi
     echo "Caddy is serving /x via host.docker.internal:8020"
     ;;

@@ -117,9 +117,10 @@ publish_tree_remote() {
 publish_tree_remote
 
 if [[ "$remote_sum" != "$local_sum" ]]; then
-  ssh_droplet "sudo -u planethack-x /opt/planethack-x/backend/.venv/bin/pip install -q -r /opt/planethack-x/backend/requirements.txt"
+  ssh_droplet "sudo -u planethack-x env HOME=/var/lib/planethack-x /opt/planethack-x/backend/.venv/bin/pip install -q -r /opt/planethack-x/backend/requirements.txt"
 fi
 
+ssh_droplet "systemctl enable planethack-x.service"
 ssh_droplet "systemctl restart planethack-x.service"
 ssh_droplet "for i in 1 2 3 4 5 6 7 8 9 10; do curl -fsS --max-time 2 http://127.0.0.1:8020/x/api/health && exit 0; sleep 1; done; echo 'local health failed' >&2; exit 1"
 

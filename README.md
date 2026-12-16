@@ -34,6 +34,6 @@ Register both callback URLs on the X app:
 
 On the public host, set `X_REDIRECT_URI` to the public callback, `APP_URL` to `https://planethack.space/x/`, and `COOKIE_SECURE=true`.
 
-Development on StarlinkAI is the user unit at http://127.0.0.1:8020/x/. A push to `dev` republishes this checkout there. Production deploy waits until the prod X app exists. See [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Development on StarlinkAI is the user unit at http://127.0.0.1:8020/x/. A push to `dev` republishes this checkout there. The droplet at https://planethack.space/x/ uses the same X app client id and secret, with its own Fernet key. A separate prod X app can wait. See [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 Privacy is `/x/privacy`. Terms are `/x/terms`.

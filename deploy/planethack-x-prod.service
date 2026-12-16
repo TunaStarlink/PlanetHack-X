@@ -17,7 +17,7 @@ Environment=SQLITE_PATH=/var/lib/planethack-x/planethack-x.sqlite
 LoadCredentialEncrypted=PHX_CLIENT_ID:/etc/credstore.encrypted/PHX_CLIENT_ID.cred
 LoadCredentialEncrypted=PHX_CLIENT_SECRET:/etc/credstore.encrypted/PHX_CLIENT_SECRET.cred
 LoadCredentialEncrypted=PHX_TOKEN_ENC_KEY:/etc/credstore.encrypted/PHX_TOKEN_ENC_KEY.cred
-# 0.0.0.0 so the Caddy container can reach the host. ufw allows 22, 80, and 443 only.
+# 0.0.0.0 so the Caddy container can reach the host. ufw allows 8020 only from the Caddy bridge.
 ExecStart=/opt/planethack-x/backend/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8020
 Restart=always
 RestartSec=5
