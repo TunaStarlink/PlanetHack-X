@@ -1,0 +1,5 @@
+# So the Caddy container can reach PlanetHack-X on the host at host.docker.internal:8020.
+services:
+  caddy:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

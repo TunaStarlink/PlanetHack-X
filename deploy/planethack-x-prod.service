@@ -1,0 +1,26 @@
+[Unit]
+Description=PlanetHack-X (uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=planethack-x
+Group=planethack-x
+WorkingDirectory=/opt/planethack-x/backend
+Environment=X_REDIRECT_URI=https://planethack.space/x/api/auth/x/callback
+Environment=APP_URL=https://planethack.space/x/
+Environment=COOKIE_SECURE=true
+Environment=SQLITE_PATH=/var/lib/planethack-x/planethack-x.sqlite
+# Sealed on the droplet with scripts/droplet-setup-prod.sh. systemd decrypts
+# them into $CREDENTIALS_DIRECTORY for this process only.
+LoadCredentialEncrypted=PHX_CLIENT_ID:/etc/credstore.encrypted/PHX_CLIENT_ID.cred
+LoadCredentialEncrypted=PHX_CLIENT_SECRET:/etc/credstore.encrypted/PHX_CLIENT_SECRET.cred
+LoadCredentialEncrypted=PHX_TOKEN_ENC_KEY:/etc/credstore.encrypted/PHX_TOKEN_ENC_KEY.cred
+# 0.0.0.0 so the Caddy container can reach the host. ufw allows 22, 80, and 443 only.
+ExecStart=/opt/planethack-x/backend/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8020
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
