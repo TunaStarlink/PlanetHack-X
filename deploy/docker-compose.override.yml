@@ -1,0 +1,11 @@
+# Goes on the droplet as /root/planethack/docker-compose.override.yml.
+# docker compose loads it next to docker-compose.yml on its own, so the
+# PlanetHack repo's compose file stays as it is.
+#
+# PlanetHack-X runs as a systemd service on the droplet, not in a container.
+# Caddy runs in a container, where 127.0.0.1 is the container itself, so it
+# reaches the host through host.docker.internal (the docker bridge gateway).
+services:
+  caddy:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

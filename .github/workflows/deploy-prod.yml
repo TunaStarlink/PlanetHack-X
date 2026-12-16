@@ -1,0 +1,117 @@
+# Tests PlanetHack-X on every push and pull request. On main, and on a manual
+# run from the Actions tab, it also deploys to the planethack.space droplet,
+# where the app serves https://planethack.space/x/.
+#
+# Secrets (repo Settings > Secrets and variables > Actions), the same deploy
+# key as TunaStarlink/PlanetHack:
+#   DROPLET_HOST        droplet IP or hostname
+#   DROPLET_SSH_KEY     private half of the deploy key
+#   DROPLET_KNOWN_HOSTS the droplet's host key line(s), from ssh-keyscan
+#
+# Until the secrets exist, or until the prod unit is installed on the droplet
+# (StarlinkAI #5), the deploy step stops with a notice and changes nothing.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-planethack-x
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          pip install -q -r requirements.txt
+          python -m pytest -q
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rsync
+        run: command -v rsync || (sudo apt-get update -qq && sudo apt-get install -y -qq rsync)
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Check deploy secrets
+        id: secrets
+        run: |
+          if [ -z "$DROPLET_HOST" ]; then
+            echo "::notice::DROPLET_HOST is not set, so nothing was deployed. See docs/DEPLOY-ACTIONS.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up SSH
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          DROPLET_KNOWN_HOSTS: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DROPLET_SSH_KEY" ] || [ -z "$DROPLET_KNOWN_HOSTS" ]; then
+            echo "::error::DROPLET_SSH_KEY or DROPLET_KNOWN_HOSTS is missing."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DROPLET_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          {
+            echo "Host droplet"
+            echo "  HostName $DROPLET_HOST"
+            echo "  User ${{ vars.DROPLET_USER || 'root' }}"
+            echo "  IdentityFile ~/.ssh/id_deploy"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } > ~/.ssh/config
+
+      - name: Deploy
+        if: steps.secrets.outputs.ready == 'true'
+        run: DEPLOY_SSH_TARGET=droplet bash scripts/ci-deploy-prod.sh

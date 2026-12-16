@@ -35,3 +35,7 @@ Register both callback URLs on the X app:
 On the public host, set `X_REDIRECT_URI` to the public callback, `APP_URL` to `https://planethack.space/x/`, and `COOKIE_SECURE=true`.
 
 Privacy is `/x/privacy`. Terms are `/x/terms`.
+
+## Public deploy
+
+A push to `main` tests the app and, once prod is set up, deploys it to the droplet at `https://planethack.space/x/` with GitHub Actions: [`docs/DEPLOY-ACTIONS.md`](docs/DEPLOY-ACTIONS.md).

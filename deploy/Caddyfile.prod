@@ -1,0 +1,13 @@
+# Handles to put inside the planethack.space site block, before the catch-all.
+# Same as deploy/Caddyfile, except the upstream is the droplet host as seen
+# from the Caddy container (see deploy/docker-compose.override.yml).
+# /x/api is proxied with the prefix intact; the app also serves the built
+# frontend under /x/, so one upstream covers both.
+
+handle /x {
+	redir /x/ 308
+}
+
+handle /x/* {
+	reverse_proxy host.docker.internal:8020
+}

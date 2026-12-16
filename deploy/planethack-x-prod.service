@@ -1,0 +1,37 @@
+# PlanetHack-X on the planethack.space droplet. System unit, installed by
+# scripts/droplet-setup-prod.sh as /etc/systemd/system/planethack-x.service.
+# The dev unit for StarlinkAI is deploy/planethack-x.service (user unit).
+[Unit]
+Description=PlanetHack-X (uvicorn) on planethack.space/x
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=planethack-x
+Group=planethack-x
+WorkingDirectory=/opt/planethack-x/backend
+Environment=X_REDIRECT_URI=https://planethack.space/x/api/auth/x/callback
+Environment=APP_URL=https://planethack.space/x/
+Environment=COOKIE_SECURE=true
+Environment=SQLITE_PATH=/var/lib/planethack-x/planethack-x.sqlite
+# The three prod keys are sealed with `systemd-creds encrypt --name=<NAME>`
+# (system, not --user) into /etc/credstore.encrypted/<NAME>.cred. systemd
+# decrypts them for this run only into $CREDENTIALS_DIRECTORY/<NAME>, which
+# backend/config.py reads. No key is in a file the app or the repo can see.
+LoadCredentialEncrypted=PHX_CLIENT_ID=/etc/credstore.encrypted/PHX_CLIENT_ID.cred
+LoadCredentialEncrypted=PHX_CLIENT_SECRET=/etc/credstore.encrypted/PHX_CLIENT_SECRET.cred
+LoadCredentialEncrypted=PHX_TOKEN_ENC_KEY=/etc/credstore.encrypted/PHX_TOKEN_ENC_KEY.cred
+# 0.0.0.0 inside the container's own network namespace only: the port is not
+# published, so it is reachable from the Caddy container and not from outside.
+ExecStart=/opt/planethack-x/backend/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8020
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/planethack-x
+
+[Install]
+WantedBy=multi-user.target
