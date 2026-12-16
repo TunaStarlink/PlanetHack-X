@@ -16,6 +16,9 @@ backend/static/
 backend/data/
 *.sqlite
 
+# Hash of requirements.txt written by scripts/ci-deploy-dev.sh
+backend/.requirements.sha256
+
 # Secrets
 .env
 .env.local
